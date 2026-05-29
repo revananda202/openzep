@@ -3,6 +3,7 @@
 pragma solidity ^0.8.20;
 
 import {MerkleTree} from "../utils/structs/MerkleTree.sol";
+import {Hashes} from "../utils/cryptography/Hashes.sol";
 
 contract MerkleTreeMock {
     using MerkleTree for MerkleTree.Bytes32PushTree;
@@ -20,14 +21,31 @@ contract MerkleTreeMock {
         root = _tree.setup(_depth, _zero);
     }
 
+    function setupNonCommutative(uint8 _depth, bytes32 _zero) public {
+        root = _tree.setup(_depth, _zero, Hashes.efficientKeccak256);
+    }
+
     function push(bytes32 leaf) public {
         (uint256 leafIndex, bytes32 currentRoot) = _tree.push(leaf);
         emit LeafInserted(leaf, leafIndex, currentRoot);
         root = currentRoot;
     }
 
+    function pushNonCommutative(bytes32 leaf) public {
+        (uint256 leafIndex, bytes32 currentRoot) = _tree.push(leaf, Hashes.efficientKeccak256);
+        emit LeafInserted(leaf, leafIndex, currentRoot);
+        root = currentRoot;
+    }
+
     function update(uint256 index, bytes32 oldValue, bytes32 newValue, bytes32[] memory proof) public {
         (bytes32 oldRoot, bytes32 newRoot) = _tree.update(index, oldValue, newValue, proof);
+        if (oldRoot != root) revert MerkleTree.MerkleTreeUpdateInvalidProof();
+        emit LeafUpdated(oldValue, newValue, index, newRoot);
+        root = newRoot;
+    }
+
+    function updateNonCommutative(uint256 index, bytes32 oldValue, bytes32 newValue, bytes32[] memory proof) public {
+        (bytes32 oldRoot, bytes32 newRoot) = _tree.update(index, oldValue, newValue, proof, Hashes.efficientKeccak256);
         if (oldRoot != root) revert MerkleTree.MerkleTreeUpdateInvalidProof();
         emit LeafUpdated(oldValue, newValue, index, newRoot);
         root = newRoot;
